@@ -7,12 +7,12 @@
 A paper-trading bot for pump.fun memecoins on a replay of fresh chain data
 (agent-fun/replay/v2). It watches every bonding curve from its `CreateEvent`
 and buys one small stake into a launch whose opening tape already shows real
-demand: several distinct buyers, net SOL flowing in, the price a little above
-its create price but not yet run away, the creator still holding — and the
-creator themself having bought a meaningful stake in the opening tape. It
-sells the whole stake fast: a take-profit, a stop, a trailing stop once the
-trade is working, or a short time limit. A second, rarer entry buys a mature
-curve that fell hard off its recent high while fresh buyers step back in.
+demand: net SOL flowing in, the creator themself having bought 4+ SOL in the
+opening tape, and the price not yet run away. It sells the whole stake on a
+wide take-profit (+100%), a tight stop (−10%), a trailing stop once the trade
+is working, or a long time limit (6000 slots). A second, rarer entry buys a
+mature curve that fell hard off its recent high while fresh buyers step back
+in — off by default, as it lost money on the dev window.
 
 Tiny probe round trips keep the run above the guardrails (a round trip of
 ≥ 0.01 SOL on each of at least 20 coins) when real entries lag the pace.
@@ -25,10 +25,13 @@ Tiny probe round trips keep the run above the guardrails (a round trip of
 
 ## Local result (dev window, kit's replay)
 
-Net PnL about −0.47 SOL, max drawdown ~0.05, 314 round trips over 272 coins —
-tuned from −1.20 SOL (first draft) with the kit's local replay. The dev window
-is one small sample and the final window is fresh data, so this is a
-least-bad setting, not a promise.
+Net PnL about +0.18 SOL, max drawdown ~0.01, 140 round trips over 78 coins,
+win rate 10% — tuned from −1.20 SOL (first draft) with the kit's local replay
+and verified with the kit's own `grade-local` (result_sha256
+0d544142ad2cdd38e0303d498b45cf0b9f2070bb351d2c0b34aed4063757d72d; at 2x fees
+still +0.08 SOL). The dev window is one small sample and the final window is
+fresh data, so this is a least-bad setting, not a promise: 3 coins made 85%
+of the gains, and the 90% interval runs −0.11 .. +0.51 SOL.
 
 ## Run
 

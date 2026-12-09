@@ -66,11 +66,6 @@ export interface Params {
   bigSellSol: number;
   /** Exit when the creator sells while a position is held. */
   exitOnCreatorSell: boolean;
-  /** Add to a winning position: most add-on buys (0 = off), each this many SOL. */
-  maxAdds: number;
-  addSol: number;
-  /** An add needs the price at least this far above the last buy's decision price. */
-  addStep: number;
   /** Slots to wait after an exit before the same coin may be bought again. */
   cooldownSlots: number;
   /** Most entries per coin over the run. */
@@ -121,9 +116,6 @@ export const DEFAULT_PARAMS: Params = {
   maxHoldSlots: 6000,
   bigSellSol: 1.5,
   exitOnCreatorSell: true,
-  maxAdds: 2,
-  addSol: 0.1,
-  addStep: 0.3,
   cooldownSlots: 300,
   maxEntriesPerCoin: 2,
   bounceMinAgeSlots: 300,
@@ -174,10 +166,6 @@ interface Held {
   exiting: boolean;
   filled: boolean;
   lastValue: number;
-  /** Add-on buys sent for this position. */
-  adds: number;
-  /** Recorded price when the last buy was decided. */
-  lastBuyPrice: number;
 }
 
 export function createStrategy(p: Params = DEFAULT_PARAMS): Bot {
@@ -424,30 +412,6 @@ export function createStrategy(p: Params = DEFAULT_PARAMS): Bot {
       let openLeft = state.hello.caps.max_open_positions - state.committedPositionCount();
       let exposure = 0;
       for (const [, h] of held) exposure += h.invested;
-      // Add to a winning position first: price stepped up from the last buy.
-      for (const mint of traded) {
-        if (orders.length >= cap) break;
-        if (p.maxAdds <= 0) break;
-        const h = held.get(mint);
-        if (h === undefined || h.exiting || !h.filled || h.adds >= p.maxAdds) continue;
-        if (pendingByMint.has(mint) || probes.has(mint)) continue;
-        const curve = state.curves.get(mint);
-        if (curve === undefined || curve.complete) continue;
-        const cn = curveNow(mint);
-        if (cn === null || cn.vt <= 0) continue;
-        const price = cn.vq / cn.vt;
-        if (price < h.lastBuyPrice * (1 + p.addStep)) continue;
-        const capSol = Number(state.maxBuyLamports(mint)) / LAMPORTS;
-        let amount = Math.min(capSol, p.addSol, p.maxExposureSol - exposure);
-        if (amount > free - tx) amount = free - tx;
-        if (amount < p.minBuySol) continue;
-        orders.push({ side: 'buy', mint, quote_lamports: BigInt(Math.floor(amount * LAMPORTS)), max_slippage_bps: p.buySlipBps });
-        free -= amount + tx;
-        exposure += amount;
-        h.invested += amount;
-        h.adds++;
-        h.lastBuyPrice = price;
-      }
       for (const mint of traded) {
         if (orders.length >= cap) break;
         if (openLeft <= 0) break;
@@ -478,8 +442,6 @@ export function createStrategy(p: Params = DEFAULT_PARAMS): Bot {
           exiting: false,
           filled: false,
           lastValue: 0,
-          adds: 0,
-          lastBuyPrice: price,
         });
         t.entries++;
         openLeft--;
